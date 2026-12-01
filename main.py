@@ -2,6 +2,7 @@ import json,os,sys,urllib.request,urllib.error
 U=os.environ.get("MAKEFUN_ENV_URL") or sys.exit("MAKEFUN_ENV_URL is not set")
 F="abcdefgh"
 D=((1,-1),(1,1),(-1,-1),(-1,1))
+# No transposition table: a TT keyed (board, side, depth) corrupted deep searches.
 LIM=16000
 N=[0]
 class Ab(Exception): pass
