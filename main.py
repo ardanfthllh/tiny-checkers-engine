@@ -2,7 +2,9 @@ import json,os,sys,urllib.request,urllib.error
 U=os.environ.get("MAKEFUN_ENV_URL") or sys.exit("MAKEFUN_ENV_URL is not set")
 F="abcdefgh"
 D=((1,-1),(1,1),(-1,-1),(-1,1))
-# No transposition table: a TT keyed (board, side, depth) corrupted deep searches.
+# Fixed node budget per move (never a clock) so replays are deterministic.
+# Deliberately no transposition table: one keyed on board+side+depth
+# corrupted deep searches, so the search stays table-free.
 LIM=16000
 N=[0]
 class Ab(Exception): pass
@@ -12,34 +14,30 @@ def parse(p):
   r=i//4;f=(i%4)*2+(r&1);b[r*8+f]=".bBwW".index(c)
  return b
 def jump(b,i,s,path,out):
- r,f=i//8,i%8;p=b[i];K=p%2==0;a=0
+ r,f=i//8,i%8;p=b[i];K=p%2==0;hit=0
  for dr,df in D:
   if not K and dr!=s: continue
   nr,nf=r+dr,f+df;lr,lf=r+2*dr,f+2*df
   if 0<=nr<8 and 0<=nf<8 and 0<=lr<8 and 0<=lf<8:
    j=nr*8+nf;k=lr*8+lf;q=b[j]
    if q and (q<3)!=(s>0) and not b[k]:
-    b[i]=0;b[j]=0;b[k]=p;a=1
+    b[i]=0;b[j]=0;b[k]=p;hit=1
     if p%2 and (lr==7 if s>0 else lr==0): out.append(path+[k])
     else: jump(b,k,s,path+[k],out)
     b[i]=p;b[j]=q;b[k]=0
- if not a and len(path)>1: out.append(path)
+ if not hit and len(path)>1: out.append(path)
 def gen(b,s):
  caps=[];qui=[]
  for i,p in enumerate(b):
   if not p or (p<3)!=(s>0): continue
-  K=p%2==0;r,f=i//8,i%8;cap=0
+  K=p%2==0;r,f=i//8,i%8
   for dr,df in D:
    if not K and dr!=s: continue
    nr,nf=r+dr,f+df
    if 0<=nr<8 and 0<=nf<8:
     j=nr*8+nf;q=b[j]
     if not q: qui.append([i,j])
-    elif (q<3)!=(s>0):
-     lr,lf=r+2*dr,f+2*df
-     if 0<=lr<8 and 0<=lf<8 and not b[lr*8+lf]: cap=1
-  if cap:
-   t=[];jump(b,i,s,[i],t);caps+=t
+  jump(b,i,s,[i],caps)
  return caps or qui
 def appl(b,path):
  nb=bytearray(b);p=nb[path[0]];nb[path[0]]=0
